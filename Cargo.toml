@@ -4,4 +4,16 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-thiserror = "2.0.16"
+thiserror = "2.0.17"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+config = { version = "0.15.17", features = [
+    "yaml",
+    "toml",
+    "json",
+    "ini",
+    "ron",
+    "json5",
+] }
+schemars = { version = "1.0.4", features = ["preserve_order"] }
+time = { version = "0.3.44", features = ["formatting", "macros"] }

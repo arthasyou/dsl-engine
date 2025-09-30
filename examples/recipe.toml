@@ -1,0 +1,21 @@
+version = "dsl-engine.v0"
+id = "toml_example"
+purpose = "Example recipe in TOML format"
+
+[sources]
+by_ids = ["patient_001", "patient_002"]
+
+[[content]]
+type = "meta"
+
+[transforms]
+privacy_level = "L2"
+rules = []
+
+[aggregate]
+join_on = ["id"]
+prefer_recent = true
+
+[render]
+package_format = "pdf"
+template = "clinical_summary"

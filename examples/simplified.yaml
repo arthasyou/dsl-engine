@@ -1,0 +1,14 @@
+# Simplified recipe example
+mode: recipe_v0
+use: clinic_brief@v3
+ids: 
+  - "cid:check_2024"
+  - "cid:blood_q1"
+from: 1704067200  # 2024-01-01
+to: 1751222399    # 2025-06-30
+privacy: L2
+aggregate: llm
+recipient_id: "did:key:zDoctorA"
+llm_input: |
+  Focus on blood glucose and platelet metrics.
+  Highlight any abnormal values or trends.

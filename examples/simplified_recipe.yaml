@@ -1,0 +1,18 @@
+# 简化版 DSL 示例
+# 用户只需要提供最少的信息，系统会自动展开为完整配方
+
+mode: recipe_v0
+use: clinic_brief@v3              # 使用预定义的配方模板
+ids:   ["cid:check_2024","cid:blood_q1"]
+from:  1704067200                 # 2024-01-01
+to:    1751222399                 # 2025-07-01
+privacy: L2
+aggregate: llm                    # 使用 LLM 进行智能聚合
+
+recipient_id: "did:key:zDoctorA..."
+
+# 可选：给 LLM 的特殊指令
+llm_input: |
+  请重点关注血糖和血小板指标，
+  生成一份面向医生的简明总结，
+  遇到冲突数据请标明取值理由。
