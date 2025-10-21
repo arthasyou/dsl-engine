@@ -1,6 +1,4 @@
-use std::collections::HashSet;
-
-use crate::dsl::ast::{Recipe, Chart, Aggregate, AggregateRuleBased, AggregateLlmBased};
+use crate::dsl::ast::Recipe;
 
 /// AST validator for semantic checks
 pub struct Validator {
@@ -16,20 +14,19 @@ impl Validator {
     pub fn validate(&mut self, recipe: &Recipe) -> Result<(), Vec<String>> {
         self.errors.clear();
 
-        // Validate version format
-        self.validate_version(&recipe.version);
+        // Validate IDs not empty
+        if recipe.ids.is_empty() {
+            self.errors.push("IDs list cannot be empty".to_string());
+        }
 
-        // Validate sources
-        self.validate_sources(recipe);
+        // Validate time range
+        self.validate_time_range(recipe);
 
-        // Validate transforms
-        self.validate_transforms(recipe);
+        // Validate privacy level
+        self.validate_privacy(&recipe.privacy);
 
-        // Validate aggregation
-        self.validate_aggregate(recipe);
-
-        // Validate render configuration
-        self.validate_render(recipe);
+        // Validate aggregate mode
+        self.validate_aggregate(&recipe.aggregate);
 
         if self.errors.is_empty() {
             Ok(())
@@ -38,124 +35,30 @@ impl Validator {
         }
     }
 
-    fn validate_version(&mut self, version: &str) {
-        if !version.starts_with("dsl-engine.") {
+    fn validate_time_range(&mut self, recipe: &Recipe) {
+        if recipe.from >= recipe.to {
             self.errors
-                .push(format!("Invalid version format: {}", version));
+                .push("Invalid time range: 'from' must be before 'to'".to_string());
         }
     }
 
-    fn validate_sources(&mut self, recipe: &Recipe) {
-        // Validate time range
-        if let Some(time_range) = &recipe.sources.time_range {
-            if time_range.from >= time_range.to {
-                self.errors
-                    .push("Invalid time range: 'from' must be before 'to'".to_string());
-            }
-        }
-
-        // Validate that at least one source selection method is provided
-        if recipe.sources.by_ids.is_none() && recipe.sources.by_tags.is_none() {
-            self.errors.push(
-                "At least one source selection method (by_ids or by_tags) must be provided"
-                    .to_string(),
-            );
-        }
-    }
-
-    fn validate_transforms(&mut self, recipe: &Recipe) {
-        // Validate privacy level
+    fn validate_privacy(&mut self, privacy: &str) {
         let valid_levels = ["L1", "L2", "L3", "L4"];
-        if !valid_levels.contains(&recipe.transforms.privacy_level.as_str()) {
+        if !valid_levels.contains(&privacy) {
             self.errors.push(format!(
                 "Invalid privacy level: {}. Must be one of: L1, L2, L3, L4",
-                recipe.transforms.privacy_level
+                privacy
             ));
         }
-
-        // Could add more transform validation here
-        // e.g., validate that referenced fields exist
     }
 
-    fn validate_aggregate(&mut self, recipe: &Recipe) {
-        match &recipe.aggregate {
-            Aggregate::RuleBased(rule_based) => {
-                self.validate_rule_based_aggregate(rule_based);
-            }
-            Aggregate::LlmBased(llm_based) => {
-                self.validate_llm_based_aggregate(llm_based);
-            }
-        }
-    }
-    
-    fn validate_rule_based_aggregate(&mut self, aggregate: &AggregateRuleBased) {
-        // Validate drop_missing_rate_gt range
-        if let Some(rate) = aggregate.drop_missing_rate_gt {
-            if !(0.0 ..= 1.0).contains(&rate) {
-                self.errors.push(format!(
-                    "drop_missing_rate_gt must be between 0.0 and 1.0, got {}",
-                    rate
-                ));
-            }
-        }
-
-        // Validate join_on fields are not empty
-        if aggregate.join_on.is_empty() {
-            self.errors
-                .push("aggregate.join_on must contain at least one field".to_string());
-        }
-    }
-    
-    fn validate_llm_based_aggregate(&mut self, aggregate: &AggregateLlmBased) {
-        // Validate model is not empty
-        if aggregate.model.is_empty() {
-            self.errors
-                .push("aggregate.model must not be empty for LLM-based aggregation".to_string());
-        }
-        
-        // Could add more validation for LLM parameters here
-    }
-
-    fn validate_render(&mut self, recipe: &Recipe) {
-        // Validate template is not empty
-        if recipe.render.template.is_empty() {
-            self.errors
-                .push("render.template must not be empty".to_string());
-        }
-
-        // Validate charts
-        if let Some(charts) = &recipe.render.charts {
-            self.validate_charts(charts);
-        }
-
-        // Validate watermark template variables (basic check)
-        if let Some(watermark) = &recipe.render.watermark {
-            if let Some(visible) = &watermark.visible {
-                if visible.contains("{{") && !visible.contains("}}") {
-                    self.errors
-                        .push("Invalid template variable in watermark".to_string());
-                }
-            }
-        }
-    }
-
-    fn validate_charts(&mut self, charts: &[Chart]) {
-        let mut seen_metrics = HashSet::new();
-
-        for chart in charts {
-            // Validate period_days
-            if chart.period_days == 0 {
-                self.errors.push(format!(
-                    "Chart '{}' has invalid period_days: 0",
-                    chart.metric
-                ));
-            }
-
-            // Check for duplicate charts
-            if !seen_metrics.insert(&chart.metric) {
-                self.errors
-                    .push(format!("Duplicate chart for metric: {}", chart.metric));
-            }
+    fn validate_aggregate(&mut self, aggregate: &str) {
+        let valid_modes = ["llm", "rule"];
+        if !valid_modes.contains(&aggregate) {
+            self.errors.push(format!(
+                "Invalid aggregate mode: {}. Must be one of: llm, rule",
+                aggregate
+            ));
         }
     }
 }
@@ -232,17 +135,14 @@ impl ExtendedValidator {
     fn strict_validation(&self, recipe: &Recipe) -> Vec<String> {
         let mut errors = Vec::new();
 
-        // In strict mode, require all optional fields
-        if recipe.sources.time_range.is_none() {
-            errors.push("Strict mode: time_range must be specified".to_string());
+        // In strict mode, require llm_input when using LLM aggregation
+        if recipe.aggregate == "llm" && recipe.llm_input.is_none() {
+            errors.push("Strict mode: llm_input must be specified for LLM aggregation".to_string());
         }
 
-        if recipe.render.charts.is_none() {
-            errors.push("Strict mode: charts must be specified".to_string());
-        }
-
-        if recipe.render.watermark.is_none() {
-            errors.push("Strict mode: watermark must be specified".to_string());
+        // In strict mode, ensure at least one ID
+        if recipe.ids.is_empty() {
+            errors.push("Strict mode: at least one ID must be provided".to_string());
         }
 
         errors

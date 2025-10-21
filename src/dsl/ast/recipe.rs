@@ -1,35 +1,27 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{
-    aggregate::Aggregate, content::ContentSpec, render::Render, source::Sources,
-    transform::Transforms,
-};
-
 /// Root AST node for the DSL recipe
+///
+/// Ultra-simplified structure - only 6 essential fields
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Recipe {
-    /// DSL version identifier
-    pub version: String,
+    /// Source IDs to fetch data from
+    pub ids: Vec<String>,
 
-    /// Unique identifier for this recipe
-    pub id: String,
+    /// Start timestamp (Unix time)
+    pub from: i64,
 
-    /// Human-readable purpose description
-    pub purpose: String,
+    /// End timestamp (Unix time)
+    pub to: i64,
 
-    /// Data source selection criteria
-    pub sources: Sources,
+    /// Privacy level (e.g., "L1", "L2", "L3", "L4")
+    pub privacy: String,
 
-    /// Content extraction specifications
-    pub content: Vec<ContentSpec>,
+    /// Aggregation mode ("llm" or "rule")
+    pub aggregate: String,
 
-    /// Transformation rules to apply
-    pub transforms: Transforms,
-
-    /// Aggregation configuration
-    pub aggregate: Aggregate,
-
-    /// Rendering and output specifications
-    pub render: Render,
+    /// LLM input prompt (optional, for LLM-based aggregation)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub llm_input: Option<String>,
 }

@@ -189,49 +189,37 @@ mod tests {
     #[test]
     fn test_parse_valid_yaml() {
         let yaml = r#"
-version: "dsl-engine.v0"
-id: "test_recipe"
-purpose: "Test recipe"
-sources:
-  by_ids: ["id1"]
-content:
-  - type: meta
-transforms:
-  privacy_level: L2
-  rules: []
-aggregate:
-  join_on: ["id"]
-  prefer_recent: true
-render:
-  package_format: pdf
-  template: "template1"
+ids:
+  - "cid:check_2024"
+  - "cid:blood_q1"
+from: 1704067200
+to: 1751222399
+privacy: L2
+aggregate: llm
+llm_input: |
+  Focus on blood glucose and platelet metrics.
 "#;
 
         let result = parse_recipe_yaml(yaml);
         assert!(result.is_ok());
 
         let recipe = result.unwrap();
-        assert_eq!(recipe.id, "test_recipe");
+        assert_eq!(recipe.ids.len(), 2);
+        assert_eq!(recipe.from, 1704067200);
+        assert_eq!(recipe.to, 1751222399);
+        assert_eq!(recipe.privacy, "L2");
+        assert_eq!(recipe.aggregate, "llm");
+        assert!(recipe.llm_input.is_some());
     }
 
     #[test]
-    fn test_parse_invalid_version() {
+    fn test_parse_invalid_privacy() {
         let yaml = r#"
-version: "invalid"
-id: "test"
-purpose: "Test"
-sources:
-  by_ids: ["id1"]
-content:
-  - type: meta
-transforms:
-  privacy_level: L2
-  rules: []
-aggregate:
-  join_on: ["id"]
-render:
-  package_format: pdf
-  template: "t1"
+ids: ["id1"]
+from: 1704067200
+to: 1751222399
+privacy: L99
+aggregate: llm
 "#;
 
         let result = parse_recipe_yaml(yaml);
@@ -239,7 +227,7 @@ render:
 
         match result.unwrap_err() {
             DslError::Parse(ParseError::ValidationErrors(errors)) => {
-                assert!(errors[0].contains("Invalid version"));
+                assert!(errors[0].contains("Invalid privacy level"));
             }
             _ => panic!("Expected validation error"),
         }
@@ -248,21 +236,11 @@ render:
     #[test]
     fn test_parser_without_validation() {
         let yaml = r#"
-version: "invalid"  # This would normally fail validation
-id: "test"
-purpose: "Test"
-sources:
-  by_ids: ["id1"]
-content:
-  - type: meta
-transforms:
-  privacy_level: L2
-  rules: []
-aggregate:
-  join_on: ["id"]
-render:
-  package_format: pdf
-  template: "t1"
+ids: ["id1"]
+from: 1704067200
+to: 1751222399
+privacy: INVALID
+aggregate: invalid_mode
 "#;
 
         let parser = Parser::without_validation();
